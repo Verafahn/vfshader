@@ -162,8 +162,13 @@ fn loadPointers(comptime T: type, comptime address_space: std.lang.AddressSpace,
 }
 
 fn interfaceName(comptime is_input: bool, comptime index: usize) [:0]const u8 {
-    return if (is_input)
-        interface_names.pipeline_input_names[index]
-    else
-        interface_names.pipeline_output_names[index];
+    // return if (is_input)
+    //     interface_names.pipeline_input_names[index]
+    // else
+    //     interface_names.pipeline_output_names[index];
+
+    // The name is not important.
+    _ = is_input;
+    _ = index;
+    return "_";
 }
