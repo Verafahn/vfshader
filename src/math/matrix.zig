@@ -27,6 +27,7 @@ pub fn Matrix(comptime T: type, comptime M: comptime_int, comptime N: comptime_i
     const element_total = M * N;
 
     return struct {
+        const Self = @This();
         /// The scalar type of the matrix.
         pub const scalar_type = T;
         /// The number of rows.
@@ -42,22 +43,22 @@ pub fn Matrix(comptime T: type, comptime M: comptime_int, comptime N: comptime_i
         data: @Vector(element_total, T),
 
         /// Creates a matrix from flat column-major data.
-        pub inline fn fromData(data: @Vector(element_total, T)) @This() {
+        pub inline fn fromData(data: @Vector(element_total, T)) Self {
             return .{ .data = data };
         }
 
         /// Creates a matrix with every element set to zero.
-        pub inline fn zero() @This() {
+        pub inline fn zero() Self {
             return .{ .data = @splat(0) };
         }
 
         /// Creates a matrix with every element set to `value`.
-        pub inline fn splat(value: T) @This() {
+        pub inline fn splat(value: T) Self {
             return .{ .data = @splat(value) };
         }
 
         /// Creates a matrix from a column array.
-        pub inline fn fromColumns(columns_array: [N]@Vector(M, T)) @This() {
+        pub inline fn fromColumns(columns_array: [N]@Vector(M, T)) Self {
             return .{ .data = @bitCast(columns_array) };
         }
 
@@ -65,7 +66,7 @@ pub fn Matrix(comptime T: type, comptime M: comptime_int, comptime N: comptime_i
         ///
         /// # CompileError
         /// The matrix must be square.
-        pub inline fn identity() @This() {
+        pub inline fn identity() Self {
             if (M != N) @compileError("identity requires a square matrix");
             var result: @Vector(element_total, T) = undefined;
             inline for (0..M) |row_index| {
@@ -77,19 +78,19 @@ pub fn Matrix(comptime T: type, comptime M: comptime_int, comptime N: comptime_i
         }
 
         /// Returns the element at `row`, `column`.
-        pub inline fn at(self: @This(), row_index: usize, column_index: usize) T {
+        pub inline fn at(self: Self, row_index: usize, column_index: usize) T {
             const values: *const [M * N]T = @ptrCast(&self.data);
             return values[row_index + column_index * M];
         }
 
         /// Sets the element at `row`, `column`.
-        pub inline fn set(self: *@This(), row_index: usize, column_index: usize, value: T) void {
+        pub inline fn set(self: *Self, row_index: usize, column_index: usize, value: T) void {
             const values: *[M * N]T = @ptrCast(&self.data);
             values[row_index + column_index * M] = value;
         }
 
         /// Returns the column at `index`.
-        pub inline fn column(self: @This(), index: usize) @Vector(M, T) {
+        pub inline fn column(self: Self, index: usize) @Vector(M, T) {
             var result: [M]T = undefined;
             inline for (0..M) |row_index| {
                 result[row_index] = self.data[row_index + index * M];
@@ -98,7 +99,7 @@ pub fn Matrix(comptime T: type, comptime M: comptime_int, comptime N: comptime_i
         }
 
         /// Returns the row at `index`.
-        pub inline fn row(self: @This(), index: usize) @Vector(N, T) {
+        pub inline fn row(self: Self, index: usize) @Vector(N, T) {
             var result: [N]T = undefined;
             inline for (0..N) |column_index| {
                 result[column_index] = self.data[index + column_index * M];
@@ -107,7 +108,7 @@ pub fn Matrix(comptime T: type, comptime M: comptime_int, comptime N: comptime_i
         }
 
         /// Returns all columns as an array.
-        pub inline fn columnsArray(self: @This()) [N]@Vector(M, T) {
+        pub inline fn columnsArray(self: Self) [N]@Vector(M, T) {
             var result: [N]@Vector(M, T) = undefined;
             inline for (0..N) |index| {
                 result[index] = self.column(index);
@@ -116,7 +117,7 @@ pub fn Matrix(comptime T: type, comptime M: comptime_int, comptime N: comptime_i
         }
 
         /// Returns the sum of two matrices.
-        pub inline fn add(self: @This(), other: @This()) @This() {
+        pub inline fn add(self: Self, other: Self) Self {
             if (comptime canUseVectorAsm(T, element_count)) {
                 if (comptime target.isSpirv()) {
                     return .{ .data = spirv_asm.fAdd(self.data, other.data) };
@@ -126,7 +127,7 @@ pub fn Matrix(comptime T: type, comptime M: comptime_int, comptime N: comptime_i
         }
 
         /// Returns the difference of two matrices.
-        pub inline fn sub(self: @This(), other: @This()) @This() {
+        pub inline fn sub(self: Self, other: Self) Self {
             if (comptime canUseVectorAsm(T, element_count)) {
                 if (comptime target.isSpirv()) {
                     return .{ .data = spirv_asm.fSub(self.data, other.data) };
@@ -136,7 +137,7 @@ pub fn Matrix(comptime T: type, comptime M: comptime_int, comptime N: comptime_i
         }
 
         /// Returns the matrix scaled by `factor`.
-        pub inline fn scale(self: @This(), factor: T) @This() {
+        pub inline fn scale(self: Self, factor: T) Self {
             if (comptime canUseVectorAsm(T, element_count)) {
                 if (comptime target.isSpirv()) {
                     return .{ .data = spirv_asm.vectorTimesScalar(self.data, factor) };
@@ -162,7 +163,7 @@ pub fn Matrix(comptime T: type, comptime M: comptime_int, comptime N: comptime_i
         /// # Note
         /// This is the only matrix operation that accepts `anytype`; all other
         /// operations use explicit types.
-        pub fn mul(self: @This(), rhs: anytype) MulResult(@TypeOf(rhs)) {
+        pub fn mul(self: Self, rhs: anytype) MulResult(@TypeOf(rhs)) {
             const Rhs = @TypeOf(rhs);
             if (comptime isNumeric(Rhs)) {
                 return self.scale(toScalar(rhs));
@@ -175,7 +176,7 @@ pub fn Matrix(comptime T: type, comptime M: comptime_int, comptime N: comptime_i
 
         /// Returns the result type of [`mul`] for `Rhs`.
         pub fn MulResult(comptime Rhs: type) type {
-            if (comptime isNumeric(Rhs)) return @This();
+            if (comptime isNumeric(Rhs)) return Self;
             if (comptime isMatrixType(Rhs)) {
                 if (Rhs.scalar_type != T) @compileError("Matrix scalar types must match");
                 if (Rhs.rows != N) @compileError("Matrix multiplication dimension mismatch");
@@ -191,7 +192,7 @@ pub fn Matrix(comptime T: type, comptime M: comptime_int, comptime N: comptime_i
         }
 
         /// Returns the transpose of this matrix.
-        pub fn transpose(self: @This()) Matrix(T, N, M) {
+        pub fn transpose(self: Self) Matrix(T, N, M) {
             var result: @Vector(N * M, T) = undefined;
             inline for (0..N) |row_index| {
                 inline for (0..M) |column_index| {
@@ -205,7 +206,7 @@ pub fn Matrix(comptime T: type, comptime M: comptime_int, comptime N: comptime_i
         ///
         /// # CompileError
         /// This method is only defined for vectors (`N == 1`).
-        pub fn dot(self: @This(), other: @This()) T {
+        pub fn dot(self: Self, other: Self) T {
             if (N != 1) @compileError("dot is only defined for vectors");
             return dotVectors(M, self.data, other.data);
         }
@@ -214,7 +215,7 @@ pub fn Matrix(comptime T: type, comptime M: comptime_int, comptime N: comptime_i
         ///
         /// # CompileError
         /// This method requires a vector of floating-point scalars.
-        pub fn length(self: @This()) T {
+        pub fn length(self: Self) T {
             if (N != 1) @compileError("length is only defined for vectors");
             if (comptime !isFloat(T)) @compileError("length requires a floating-point vector");
             return @sqrt(self.dot(self));
@@ -224,7 +225,7 @@ pub fn Matrix(comptime T: type, comptime M: comptime_int, comptime N: comptime_i
         ///
         /// # CompileError
         /// This method requires a vector of floating-point scalars.
-        pub fn normalize(self: @This()) @This() {
+        pub fn normalize(self: Self) Self {
             if (N != 1) @compileError("normalize is only defined for vectors");
             const length_value = self.length();
             return self.scale(@as(T, 1) / length_value);
@@ -234,7 +235,7 @@ pub fn Matrix(comptime T: type, comptime M: comptime_int, comptime N: comptime_i
         ///
         /// # CompileError
         /// This method requires a vector with exactly three components.
-        pub fn cross(self: @This(), other: @This()) @This() {
+        pub fn cross(self: Self, other: Self) Self {
             if (N != 1 or M != 3) @compileError("cross requires two three-component vectors");
             return .{ .data = .{
                 self.data[1] * other.data[2] - self.data[2] * other.data[1],
@@ -248,7 +249,7 @@ pub fn Matrix(comptime T: type, comptime M: comptime_int, comptime N: comptime_i
         /// # CompileError
         /// The matrix must be square, at most 4 by 4, and have a signed or
         /// floating-point scalar type.
-        pub fn determinant(self: @This()) T {
+        pub fn determinant(self: Self) T {
             if (M != N) @compileError("determinant requires a square matrix");
             if (M > 4) @compileError("determinant is only implemented for matrices up to 4 by 4");
             if (comptime !isFloat(T) and @typeInfo(T).int.signedness == .unsigned) {
@@ -263,14 +264,14 @@ pub fn Matrix(comptime T: type, comptime M: comptime_int, comptime N: comptime_i
         /// # CompileError
         /// The matrix must be square, at most 4 by 4, and have a
         /// floating-point scalar type.
-        pub fn inverse(self: @This()) ?@This() {
+        pub fn inverse(self: Self) ?Self {
             if (M != N) @compileError("inverse requires a square matrix");
             if (M > 4) @compileError("inverse is only implemented for matrices up to 4 by 4");
             if (comptime !isFloat(T)) @compileError("inverse requires a floating-point matrix");
             return inverseGauss(self);
         }
 
-        fn determinantRecursive(comptime Size: comptime_int, matrix: @This()) T {
+        fn determinantRecursive(comptime Size: comptime_int, matrix: Self) T {
             if (Size == 1) return matrix.at(0, 0);
             var result: T = 0;
             var sign: T = 1;
@@ -310,7 +311,7 @@ pub fn Matrix(comptime T: type, comptime M: comptime_int, comptime N: comptime_i
             return result;
         }
 
-        fn inverseGauss(self: @This()) ?@This() {
+        fn inverseGauss(self: Self) ?Self {
             var left: [M][M]T = undefined;
             var right: [M][M]T = undefined;
             for (0..M) |row_index| {
@@ -355,11 +356,11 @@ pub fn Matrix(comptime T: type, comptime M: comptime_int, comptime N: comptime_i
         }
 
         /// Compares two matrices for exact equality.
-        pub inline fn eql(self: @This(), other: @This()) bool {
+        pub inline fn eql(self: Self, other: Self) bool {
             return @reduce(.And, self.data == other.data);
         }
 
-        fn mulMatrix(self: @This(), rhs: anytype) MulResult(@TypeOf(rhs)) {
+        fn mulMatrix(self: Self, rhs: anytype) MulResult(@TypeOf(rhs)) {
             const Rhs = @TypeOf(rhs);
             @setEvalBranchQuota(100_000);
             var result_columns: [Rhs.columns]@Vector(M, T) = undefined;
@@ -373,7 +374,7 @@ pub fn Matrix(comptime T: type, comptime M: comptime_int, comptime N: comptime_i
             return .{ .data = @bitCast(result_columns) };
         }
 
-        fn mulVector(self: @This(), rhs: anytype) @Vector(M, T) {
+        fn mulVector(self: Self, rhs: anytype) @Vector(M, T) {
             const Rhs = @TypeOf(rhs);
             const info = @typeInfo(Rhs).vector;
             if (info.child != T) @compileError("Matrix and vector scalar types must match");
