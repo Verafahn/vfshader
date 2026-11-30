@@ -1,0 +1,16 @@
+.{
+    .name = .vfshader,
+    .version = "0.1.0",
+    .fingerprint = 0xa94a012afe5db6b0,
+    .minimum_zig_version = "0.17.1",
+    .dependencies = .{},
+    .paths = .{
+        "build.zig",
+        "build.zig.zon",
+        "src",
+        "tools",
+        "data",
+        "docs",
+        "README.md",
+    },
+}
